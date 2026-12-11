@@ -1,5 +1,5 @@
 
-name: Build ItachiCord APK
+name: Build NaruRip APK
 
 on:
   push:
@@ -18,8 +18,40 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP
-        run: unzip -o ItachiCord-Ready-to-Build.zip -d .
+      - name: Extract NaruRip Android Source
+        run: |
+          unzip -o NaruRip_Android_SRC.zip -d extracted
+
+          ROOT=$(find extracted -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit | xargs -r dirname)
+
+          if [ -z "$ROOT" ]; then
+            echo "Gradle project not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$ROOT" >> "$GITHUB_ENV"
+          echo "Found project: $ROOT"
+
+      - name: Rename RaZeCord to NaruRip
+        run: |
+          ROOT="${{ env.PROJECT_DIR }}"
+
+          find "$ROOT" -type f -print0 |
+            xargs -0 grep -IlZ -e 'RaZeCord' -e 'razecord' |
+            xargs -0 -r sed -i \
+              -e 's/RaZeCord/NaruRip/g' \
+              -e 's/razecord/narurip/g' \
+              -e 's/RAZECORD/NARURIP/g'
+
+          OLD="$ROOT/app/src/main/java/com/razecord"
+          NEW="$ROOT/app/src/main/java/com/narurip"
+
+          if [ -d "$OLD" ]; then
+            mkdir -p "$(dirname "$NEW")"
+            mv "$OLD" "$NEW"
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -37,12 +69,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build ItachiCord APK
+      - name: Build NaruRip APK
         run: gradle --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
 
-      - name: Upload APK
+      - name: Upload NaruRip APK
         uses: actions/upload-artifact@v4
         with:
-          name: ItachiCord-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NaruRip-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           
